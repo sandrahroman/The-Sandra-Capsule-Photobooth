@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Sandra Capsule photobooth</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    .tsc-booth {
+      --cream: #F5EFE6;
+      --ink: #1F2428;
+      --mustard: #E3B341;
+      --mauve: #C9A9B5;
+      --card: #FAF6F0;
+      font-family: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--ink);
+      max-width: 960px;
+      margin: 24px auto;
+    }
+    body {
+      margin: 0;
+      padding: 0 16px;
+      background: var(--cream, #F5EFE6);
+    }
+    .tsc-booth * { box-sizing: border-box; }
+    .tsc-header-wrap { margin-bottom: 20px; }
+    .tsc-top {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+      border: 1px solid var(--ink);
+      background: var(--mustard);
+      padding: 18px 20px;
+    }
+    .tsc-top-title {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+    }
+    .tsc-kodak-icon { width: 34px; height: 26px; flex: 0 0 auto; }
+    .tsc-skip-row { display: flex; justify-content: flex-end; margin-top: 8px; }
+    .tsc-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 780px) { .tsc-grid { grid-template-columns: 1fr; } }
+    .tsc-panel {
+      border: 1px solid var(--ink);
+      background: var(--card);
+      padding: 16px;
+    }
+    .tsc-stage {
+      position: relative;
+      aspect-ratio: 4 / 3;
+      background: #14171A;
+      border: 1px solid var(--ink);
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+    }
+    .tsc-stage video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      display: block;
+      transition: filter 0.2s ease;
+    }
+    .tsc-stage.is-kodak video {
+      filter: contrast(1.12) saturate(1.22) sepia(0.24) brightness(1.03);
+    }
+    .tsc-countdown {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-size: 72px;
+      font-weight: 700;
+      color: var(--cream);
+      background: rgba(31, 36, 40, 0.35);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+    }
+    .tsc-countdown.is-active { opacity: 1; }
+    .tsc-flash {
+      position: absolute;
+      inset: 0;
+      background: #fff;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .tsc-flash.is-active { opacity: 0.9; }
+    .tsc-controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .tsc-booth button,
+    .tsc-booth .tsc-btn {
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.2;
+      padding: 10px 16px;
+      border: 1px solid var(--ink);
+      background: var(--cream);
+      color: var(--ink);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tsc-booth .tsc-btn--compact {
+      font-size: 12px;
+      padding: 6px 12px;
+      background: var(--card);
+    }
+    .tsc-booth .is-primary { background: var(--mustard); }
+    .tsc-booth .is-mauve { background: var(--mauve); }
+    .tsc-booth button.is-active-toggle {
+      outline: 2px solid var(--ink);
+      outline-offset: -3px;
+    }
+    .tsc-booth button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .tsc-strip-box { text-align: center; }
+    .tsc-strip-box canvas {
+      width: 100%;
+      max-width: 280px;
+      border: 1px solid var(--ink);
+      background: var(--cream);
+      display: block;
+      margin: 0 auto 14px;
+    }
+    .tsc-status { font-size: 13px; margin-top: 10px; min-height: 18px; }
+    .tsc-note { font-size: 12px; opacity: 0.8; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="tsc-booth" id="tscBooth">
+    <div class="tsc-header-wrap">
+      <div class="tsc-top">
+        <div class="tsc-top-title">
+          <svg class="tsc-kodak-icon" viewBox="0 0 64 48" aria-hidden="true">
+            <rect x="12" y="6" width="10" height="5" rx="1" fill="#FAF6F0" stroke="#1F2428" stroke-width="2.5" />
+            <rect x="44" y="5" width="9" height="6" rx="1" fill="#1F2428" />
+            <rect x="4" y="11" width="56" height="32" rx="4" fill="#1F2428" stroke="#1F2428" stroke-width="2.5" />
+            <rect x="4" y="21" width="56" height="6" fill="#E3B341" />
+            <rect x="4" y="27" width="56" height="5" fill="#C9A9B5" />
+            <rect x="10" y="15" width="8" height="5" rx="1" fill="#FAF6F0" />
+            <rect x="48" y="15" width="7" height="5" rx="1" fill="#F5EFE6" />
+            <circle cx="32" cy="27" r="11" fill="#FAF6F0" stroke="#1F2428" stroke-width="2.5" />
+            <circle cx="32" cy="27" r="7" fill="#1F2428" />
+            <circle cx="29.5" cy="24.5" r="2.2" fill="#F5EFE6" />
+          </svg>
+          <span>The Sandra Capsule photobooth</span>
+        </div>
+      </div>
+      <div class="tsc-skip-row">
+        <!-- Cambia #portfolio-url por tu enlace real de Canva -->
+        <a class="tsc-btn tsc-btn--compact" href="#portfolio-url" target="_blank" rel="noopener">Saltar al portafolio →</a>
+      </div>
+    </div>
+
+    <div class="tsc-grid">
+      <div class="tsc-panel">
+        <div class="tsc-stage is-kodak">
+          <video class="tsc-video" autoplay playsinline muted></video>
+          <div class="tsc-countdown">3</div>
+          <div class="tsc-flash"></div>
+        </div>
+
+        <div class="tsc-controls">
+          <button type="button" class="tsc-snap is-primary">Hacer tira de 4 fotos</button>
+          <button type="button" class="tsc-kodak-toggle is-active-toggle">Filtro Kodak: ON</button>
+          <label class="tsc-btn">
+            Subir foto
+            <input type="file" class="tsc-upload" accept="image/*" hidden />
+          </label>
+          <button type="button" class="tsc-reset">Reiniciar</button>
+        </div>
+
+        <div class="tsc-status">Listo. Las fotos se procesan solo en tu navegador.</div>
+        <div class="tsc-note">Privacidad: no se guarda ni envía ninguna imagen a servidores.</div>
+      </div>
+
+      <div class="tsc-panel tsc-strip-box">
+        <canvas class="tsc-canvas" width="480" height="1440"></canvas>
+        <div class="tsc-controls" style="justify-content:center;">
+          <button type="button" class="tsc-download is-mauve" disabled>Descargar PNG</button>
+          <!-- Cambia #portfolio-url por tu enlace real de Canva -->
+          <a class="tsc-btn is-primary" href="#portfolio-url" target="_blank" rel="noopener">Entrar al portafolio</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    const root = document.getElementById("tscBooth");
+    if (!root) return;
+
+    const stage = root.querySelector(".tsc-stage");
+    const video = root.querySelector(".tsc-video");
+    const snapBtn = root.querySelector(".tsc-snap");
+    const kodakBtn = root.querySelector(".tsc-kodak-toggle");
+    const resetBtn = root.querySelector(".tsc-reset");
+    const uploadInput = root.querySelector(".tsc-upload");
+    const downloadBtn = root.querySelector(".tsc-download");
+    const countdownEl = root.querySelector(".tsc-countdown");
+    const flashEl = root.querySelector(".tsc-flash");
+    const statusEl = root.querySelector(".tsc-status");
+    const canvas = root.querySelector(".tsc-canvas");
+    const ctx = canvas.getContext("2d");
+
+    const FRAMES = 4;
+    let streamReady = false;
+    let uploadedImg = null;
+    let kodakEnabled = true;
+
+    function drawGrain(x, y, w, h) {
+      const grainCanvas = document.createElement("canvas");
+      grainCanvas.width = 96;
+      grainCanvas.height = 96;
+      const gctx = grainCanvas.getContext("2d");
+      const imgData = gctx.createImageData(96, 96);
+      for (let i = 0; i < imgData.data.length; i += 4) {
+        const v = Math.random() > 0.5 ? 245 : 31;
+        imgData.data[i] = v;
+        imgData.data[i + 1] = v;
+        imgData.data[i + 2] = v;
+        imgData.data[i + 3] = 14;
+      }
+      gctx.putImageData(imgData, 0, 0);
+      const pattern = ctx.createPattern(grainCanvas, "repeat");
+      if (pattern) {
+        ctx.fillStyle = pattern;
+        ctx.fillRect(x, y, w, h);
+      }
+    }
+
+    function drawBaseStrip() {
+      ctx.filter = "none";
+      ctx.fillStyle = "#F5EFE6";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = "#1F2428";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(16, 16, canvas.width - 32, canvas.height - 32);
+
+      ctx.fillStyle = "#1F2428";
+      ctx.font = "700 22px 'DM Sans', sans-serif";
+      ctx.fillText("THE SANDRA CAPSULE", 36, 56);
+
+      for (let i = 0; i < FRAMES; i++) {
+        const y = 84 + i * 305;
+        ctx.fillStyle = "#FAF6F0";
+        ctx.fillRect(36, y, 408, 276);
+        ctx.strokeStyle = "#1F2428";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(36, y, 408, 276);
+      }
+
+      ctx.fillStyle = "#1F2428";
+      ctx.font = "500 16px 'DM Sans', sans-serif";
+      ctx.fillText("BARCELONA · PASS #01", 36, 1396);
+    }
+
+    async function initCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        statusEl.textContent = "Este navegador no expone cámara aquí. Usa “Subir foto”.";
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: 640, height: 480 },
+          audio: false
+        });
+        video.srcObject = stream;
+        streamReady = true;
+        statusEl.textContent = "Cámara activa. Pulsa “Hacer tira de 4 fotos”.";
+      } catch (err) {
+        streamReady = false;
+        statusEl.textContent = "No se pudo abrir la cámara. Usa “Subir foto”.";
+      }
+    }
+
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    async function runCountdown() {
+      countdownEl.classList.add("is-active");
+      for (const n of ["3", "2", "1"]) {
+        countdownEl.textContent = n;
+        await wait(650);
+      }
+      countdownEl.classList.remove("is-active");
+      flashEl.classList.add("is-active");
+      await wait(140);
+      flashEl.classList.remove("is-active");
+    }
+
+    function drawFrameSource(index) {
+      const y = 84 + index * 305;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(38, y + 2, 404, 272);
+      ctx.clip();
+
+      if (kodakEnabled) {
+        ctx.filter = "contrast(1.12) saturate(1.22) sepia(0.24) brightness(1.03)";
+      } else {
+        ctx.filter = "none";
+      }
+
+      if (uploadedImg) {
+        const scale = Math.max(404 / uploadedImg.width, 272 / uploadedImg.height);
+        const w = uploadedImg.width * scale;
+        const h = uploadedImg.height * scale;
+        const x = 38 + (404 - w) / 2;
+        const fy = y + 2 + (272 - h) / 2;
+        ctx.drawImage(uploadedImg, x, fy, w, h);
+      } else if (streamReady) {
+        ctx.translate(38 + 404, y + 2);
+        ctx.scale(-1, 1);
+        ctx.drawImage(video, 0, 0, 404, 272);
+      }
+
+      ctx.filter = "none";
+      if (kodakEnabled) {
+        const grad = ctx.createRadialGradient(240, y + 138, 80, 240, y + 138, 250);
+        grad.addColorStop(0, "rgba(227, 179, 65, 0.04)");
+        grad.addColorStop(1, "rgba(31, 36, 40, 0.22)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(38, y + 2, 404, 272);
+        drawGrain(38, y + 2, 404, 272);
+      }
+      ctx.restore();
+    }
+
+    kodakBtn.addEventListener("click", () => {
+      kodakEnabled = !kodakEnabled;
+      stage.classList.toggle("is-kodak", kodakEnabled);
+      kodakBtn.classList.toggle("is-active-toggle", kodakEnabled);
+      kodakBtn.textContent = kodakEnabled ? "Filtro Kodak: ON" : "Filtro Kodak: OFF";
+    });
+
+    snapBtn.addEventListener("click", async () => {
+      if (!streamReady && !uploadedImg) {
+        statusEl.textContent = "Activa la cámara o sube una foto primero.";
+        return;
+      }
+      snapBtn.disabled = true;
+      drawBaseStrip();
+
+      for (let i = 0; i < FRAMES; i++) {
+        statusEl.textContent = `Capturando foto ${i + 1} de ${FRAMES}...`;
+        if (streamReady && !uploadedImg) await runCountdown();
+        drawFrameSource(i);
+        await wait(220);
+      }
+
+      downloadBtn.disabled = false;
+      snapBtn.disabled = false;
+      statusEl.textContent = "¡Tira lista! Descárgala o entra al portafolio.";
+    });
+
+    uploadInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          uploadedImg = img;
+          statusEl.textContent = "Foto cargada. Pulsa “Hacer tira de 4 fotos”.";
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    resetBtn.addEventListener("click", () => {
+      uploadedImg = null;
+      uploadInput.value = "";
+      downloadBtn.disabled = true;
+      drawBaseStrip();
+      statusEl.textContent = "Reiniciado.";
+    });
+
+    downloadBtn.addEventListener("click", () => {
+      const link = document.createElement("a");
+      link.download = "sandra-capsule-photobooth.png";
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    });
+
+    drawBaseStrip();
+    initCamera();
+  })();
+  </script>
+</body>
+</html>
