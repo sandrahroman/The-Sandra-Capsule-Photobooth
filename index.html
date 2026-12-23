@@ -291,8 +291,11 @@
           video: { facingMode: "user", width: 640, height: 480 },
           audio: false
         });
-        video.srcObject = stream;
-        streamReady = true;
+        await new Promise((resolve) => {
+          if (video.readyState >= 2) return resolve();
+          video.addEventListener("loadeddata", resolve, { once: true });
+        });
+        streamReady = true;lik
         statusEl.textContent = "Cámara activa. Pulsa “Hacer tira de 4 fotos”.";
       } catch (err) {
         streamReady = false;
@@ -300,8 +303,15 @@
       }
     }
 
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-
+async function waitForFreshFrame(videoEl, skips = 2) {
+      if (typeof videoEl.requestVideoFrameCallback === "function") {
+        for (let i = 0; i < skips; i++) {
+          await new Promise((resolve) => videoEl.requestVideoFrameCallback(() => resolve()));
+        }
+      } else {
+        await wait(350);
+      }
+    }
     async function runCountdown() {
       countdownEl.classList.add("is-active");
       for (const n of ["3", "2", "1"]) {
@@ -369,9 +379,11 @@
     });
 
     snapBtn.addEventListener("click", async () => {
-      if (!streamReady && !uploadedImg) {
-        statusEl.textContent = "Activa la cámara o sube una foto primero.";
-        return;
+      if (streamReady && !uploadedImg) {
+        await runCountdown();
+        await waitForFreshFrame(video, i === 0 ? 3 : 1);
+        }
+        drawFrameSource(i);
       }
       snapBtn.disabled = true;
       drawBaseStrip();
