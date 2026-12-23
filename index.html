@@ -233,25 +233,62 @@
     let uploadedImg = null;
     let kodakEnabled = true;
 
+    const grainCanvas = document.createElement("canvas");
+    grainCanvas.width = 96;
+    grainCanvas.height = 96;
+    const gctx = grainCanvas.getContext("2d");
+    const grainImg = gctx.createImageData(96, 96);
+    for (let i = 0; i < grainImg.data.length; i += 4) {
+      const v = Math.random() > 0.5 ? 245 : 31;
+      grainImg.data[i] = v;
+      grainImg.data[i + 1] = v;
+      grainImg.data[i + 2] = v;
+      grainImg.data[i + 3] = 8;
+    }
+    gctx.putImageData(grainImg, 0, 0);
+    const grainPattern = ctx.createPattern(grainCanvas, "repeat");
+
     function drawGrain(x, y, w, h) {
-      const grainCanvas = document.createElement("canvas");
-      grainCanvas.width = 96;
-      grainCanvas.height = 96;
-      const gctx = grainCanvas.getContext("2d");
-      const imgData = gctx.createImageData(96, 96);
-      for (let i = 0; i < imgData.data.length; i += 4) {
-        const v = Math.random() > 0.5 ? 245 : 31;
-        imgData.data[i] = v;
-        imgData.data[i + 1] = v;
-        imgData.data[i + 2] = v;
-        imgData.data[i + 3] = 8;
+      if (!grainPattern) return;
+      ctx.fillStyle = grainPattern;
+      ctx.fillRect(x, y, w, h);
+    }
+
+    function applyKodakGrade(tctx, w, h) {
+      const imgData = tctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+      const contrast = 1.05;
+      const brightness = 1.03;
+      const sat = 1.16;
+      const sepiaAmt = 0.14;
+
+      for (let i = 0; i < d.length; i += 4) {
+        let r = d[i] * brightness;
+        let g = d[i + 1] * brightness;
+        let b = d[i + 2] * brightness;
+
+        r = (r - 128) * contrast + 128;
+        g = (g - 128) * contrast + 128;
+        b = (b - 128) * contrast + 128;
+
+        const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        r = lum + (r - lum) * sat;
+        g = lum + (g - lum) * sat;
+        b = lum + (b - lum) * sat;
+
+        const sr = 0.393 * r + 0.769 * g + 0.189 * b;
+        const sg = 0.349 * r + 0.686 * g + 0.168 * b;
+        const sb = 0.272 * r + 0.534 * g + 0.131 * b;
+
+        r = r * (1 - sepiaAmt) + sr * sepiaAmt;
+        g = g * (1 - sepiaAmt) + sg * sepiaAmt;
+        b = b * (1 - sepiaAmt) + sb * sepiaAmt;
+
+        d[i] = r < 0 ? 0 : r > 255 ? 255 : r;
+        d[i + 1] = g < 0 ? 0 : g > 255 ? 255 : g;
+        d[i + 2] = b < 0 ? 0 : b > 255 ? 255 : b;
       }
-      gctx.putImageData(imgData, 0, 0);
-      const pattern = ctx.createPattern(grainCanvas, "repeat");
-      if (pattern) {
-        ctx.fillStyle = pattern;
-        ctx.fillRect(x, y, w, h);
-      }
+      tctx.putImageData(imgData, 0, 0);
     }
 
     function drawBaseStrip() {
@@ -333,22 +370,18 @@
       const boxW = 404;
       const boxH = 272;
 
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(38, y + 2, boxW, boxH);
-      ctx.clip();
-
-      ctx.filter = kodakEnabled
-        ? "contrast(1.05) saturate(1.16) sepia(0.14) brightness(1.03)"
-        : "none";
+      const tempCanvas = document.createElement("canvas");
+      tempCanvas.width = boxW;
+      tempCanvas.height = boxH;
+      const tctx = tempCanvas.getContext("2d", { willReadFrequently: true });
 
       if (uploadedImg) {
         const scale = Math.max(boxW / uploadedImg.width, boxH / uploadedImg.height);
         const w = uploadedImg.width * scale;
         const h = uploadedImg.height * scale;
-        const x = 38 + (boxW - w) / 2;
-        const fy = y + 2 + (boxH - h) / 2;
-        ctx.drawImage(uploadedImg, x, fy, w, h);
+        const x = (boxW - w) / 2;
+        const fy = (boxH - h) / 2;
+        tctx.drawImage(uploadedImg, x, fy, w, h);
       } else if (streamReady) {
         const vw = video.videoWidth || 640;
         const vh = video.videoHeight || 480;
@@ -358,12 +391,25 @@
         const dx = (boxW - dw) / 2;
         const dy = (boxH - dh) / 2;
 
-        ctx.translate(38 + boxW, y + 2);
-        ctx.scale(-1, 1);
-        ctx.drawImage(video, dx, dy, dw, dh);
+        tctx.save();
+        tctx.translate(boxW, 0);
+        tctx.scale(-1, 1);
+        tctx.drawImage(video, dx, dy, dw, dh);
+        tctx.restore();
       }
 
+      if (kodakEnabled) {
+        applyKodakGrade(tctx, boxW, boxH);
+      }
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(38, y + 2, boxW, boxH);
+      ctx.clip();
+
       ctx.filter = "none";
+      ctx.drawImage(tempCanvas, 38, y + 2);
+
       if (kodakEnabled) {
         const grad = ctx.createRadialGradient(240, y + 138, 80, 240, y + 138, 250);
         grad.addColorStop(0, "rgba(227, 179, 65, 0.03)");
