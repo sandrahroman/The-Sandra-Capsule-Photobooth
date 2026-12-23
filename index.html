@@ -86,7 +86,7 @@
       transition: filter 0.2s ease;
     }
     .tsc-stage.is-kodak video {
-      filter: contrast(1.12) saturate(1.22) sepia(0.24) brightness(1.03);
+      filter: contrast(1.05) saturate(1.16) sepia(0.14) brightness(1.03);
     }
     .tsc-countdown {
       position: absolute;
@@ -204,7 +204,7 @@
         <canvas class="tsc-canvas" width="480" height="1440"></canvas>
         <div class="tsc-controls" style="justify-content:center;">
           <button type="button" class="tsc-download is-mauve" disabled>Descargar PNG</button>
-          <a class="tsc-btn is-primary" href="https://thesandracapsule.my.canva.site/thesandracapsule" target="_blank" rel="noopener noreferrer">Entrar al portafolio</a><!-- Cambia #portfolio-url por tu enlace real de Canva -->
+          <a class="tsc-btn is-primary" href="https://thesandracapsule.my.canva.site/thesandracapsule" target="_blank" rel="noopener noreferrer">Entrar al portafolio</a>
         </div>
       </div>
     </div>
@@ -244,7 +244,7 @@
         imgData.data[i] = v;
         imgData.data[i + 1] = v;
         imgData.data[i + 2] = v;
-        imgData.data[i + 3] = 14;
+        imgData.data[i + 3] = 8;
       }
       gctx.putImageData(imgData, 0, 0);
       const pattern = ctx.createPattern(grainCanvas, "repeat");
@@ -316,38 +316,47 @@
 
     function drawFrameSource(index) {
       const y = 84 + index * 305;
+      const boxW = 404;
+      const boxH = 272;
+
       ctx.save();
       ctx.beginPath();
-      ctx.rect(38, y + 2, 404, 272);
+      ctx.rect(38, y + 2, boxW, boxH);
       ctx.clip();
 
-      if (kodakEnabled) {
-        ctx.filter = "contrast(1.12) saturate(1.22) sepia(0.24) brightness(1.03)";
-      } else {
-        ctx.filter = "none";
-      }
+      ctx.filter = kodakEnabled
+        ? "contrast(1.05) saturate(1.16) sepia(0.14) brightness(1.03)"
+        : "none";
 
       if (uploadedImg) {
-        const scale = Math.max(404 / uploadedImg.width, 272 / uploadedImg.height);
+        const scale = Math.max(boxW / uploadedImg.width, boxH / uploadedImg.height);
         const w = uploadedImg.width * scale;
         const h = uploadedImg.height * scale;
-        const x = 38 + (404 - w) / 2;
-        const fy = y + 2 + (272 - h) / 2;
+        const x = 38 + (boxW - w) / 2;
+        const fy = y + 2 + (boxH - h) / 2;
         ctx.drawImage(uploadedImg, x, fy, w, h);
       } else if (streamReady) {
-        ctx.translate(38 + 404, y + 2);
+        const vw = video.videoWidth || 640;
+        const vh = video.videoHeight || 480;
+        const scale = Math.max(boxW / vw, boxH / vh);
+        const dw = vw * scale;
+        const dh = vh * scale;
+        const dx = (boxW - dw) / 2;
+        const dy = (boxH - dh) / 2;
+
+        ctx.translate(38 + boxW, y + 2);
         ctx.scale(-1, 1);
-        ctx.drawImage(video, 0, 0, 404, 272);
+        ctx.drawImage(video, dx, dy, dw, dh);
       }
 
       ctx.filter = "none";
       if (kodakEnabled) {
         const grad = ctx.createRadialGradient(240, y + 138, 80, 240, y + 138, 250);
-        grad.addColorStop(0, "rgba(227, 179, 65, 0.04)");
-        grad.addColorStop(1, "rgba(31, 36, 40, 0.22)");
+        grad.addColorStop(0, "rgba(227, 179, 65, 0.03)");
+        grad.addColorStop(1, "rgba(31, 36, 40, 0.16)");
         ctx.fillStyle = grad;
-        ctx.fillRect(38, y + 2, 404, 272);
-        drawGrain(38, y + 2, 404, 272);
+        ctx.fillRect(38, y + 2, boxW, boxH);
+        drawGrain(38, y + 2, boxW, boxH);
       }
       ctx.restore();
     }
@@ -366,6 +375,7 @@
       }
       snapBtn.disabled = true;
       drawBaseStrip();
+      await wait(300);
 
       for (let i = 0; i < FRAMES; i++) {
         statusEl.textContent = `Capturando foto ${i + 1} de ${FRAMES}...`;
@@ -402,12 +412,52 @@
       statusEl.textContent = "Reiniciado.";
     });
 
+    function triggerBlobDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+
     downloadBtn.addEventListener("click", () => {
-  const link = document.createElement("a");
-  link.download = "sandra-capsule-photobooth.png";
-  link.href = canvas.toDataURL("image/png");
-  link.click();
-});
+      const filename = "sandra-capsule-photobooth.png";
+      statusEl.textContent = "Preparando descarga...";
+
+      canvas.toBlob(async (blob) => {
+        if (!blob) {
+          statusEl.textContent = "No se pudo generar el PNG.";
+          return;
+        }
+
+        const isTouchOrMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+        const file = new File([blob], filename, { type: "image/png" });
+        if (isTouchOrMobile && navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file], title: "The Sandra Capsule photobooth" });
+            statusEl.textContent = "¡Listo! Tira compartida/guardada.";
+            return;
+          } catch (err) {
+            if (err && err.name === "AbortError") {
+              statusEl.textContent = "Descarga cancelada.";
+              return;
+            }
+          }
+        }
+
+        try {
+          triggerBlobDownload(blob, filename);
+          statusEl.textContent = "¡Descarga iniciada!";
+        } catch (err) {
+          const url = URL.createObjectURL(blob);
+          window.open(url, "_blank", "noopener,noreferrer");
+          statusEl.textContent = "Abre la imagen en la nueva pestaña y mantén pulsado para guardar.";
+        }
+      }, "image/png");
+    });
 
     drawBaseStrip();
     initCamera();
