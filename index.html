@@ -403,11 +403,11 @@
     });
 
     downloadBtn.addEventListener("click", () => {
-      const link = document.createElement("a");
-      link.download = "sandra-capsule-photobooth.png";
-      link.href = canvas.toDataURL("image/png");
-      link.click();
-    });
+  const link = document.createElement("a");
+  link.download = "sandra-capsule-photobooth.png";
+  link.href = canvas.toDataURL("image/png");
+  link.click();
+});
 
     drawBaseStrip();
     initCamera();
